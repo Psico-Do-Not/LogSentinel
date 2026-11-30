@@ -1,0 +1,3 @@
+Nov 19 16:20:10 servidor-ejemplo sshd[3101]: Failed password for admin from 203.0.113.77 port 41001 ssh2
+Nov 19 16:20:15 servidor-ejemplo sshd[3102]: Failed password for operador from 203.0.113.77 port 41003 ssh2
+Nov 19 16:20:20 servidor-ejemplo sshd[3103]: Failed password for root from 203.0.113.77 port 41005 ssh2

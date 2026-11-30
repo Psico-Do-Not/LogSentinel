@@ -1,0 +1,8 @@
+Nov 19 04:10:12 servidor-ejemplo sshd[2101]: Failed password for invalid user admin from 203.0.113.50 port 40112 ssh2
+Nov 19 04:10:15 servidor-ejemplo sshd[2102]: Failed password for operador from 203.0.113.50 port 40114 ssh2
+Nov 19 04:10:18 servidor-ejemplo sshd[2103]: Failed password for operador from 203.0.113.50 port 40116 ssh2
+Nov 19 04:11:02 servidor-ejemplo sshd[2110]: Accepted password for operador from 203.0.113.20 port 51022 ssh2
+Nov 19 04:12:30 servidor-ejemplo sshd[2115]: Failed password for root from 198.51.100.15 port 51388 ssh2
+Nov 19 06:30:10 servidor-ejemplo sshd[2201]: Failed password for operador from 203.0.113.50 port 33010 ssh2
+Nov 19 06:30:15 servidor-ejemplo sshd[2202]: Failed password for admin from 203.0.113.50 port 33012 ssh2
+Nov 19 06:30:20 servidor-ejemplo sshd[2203]: Failed password for root from 203.0.113.50 port 33014 ssh2
