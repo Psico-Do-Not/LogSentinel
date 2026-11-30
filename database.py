@@ -98,6 +98,12 @@ def crear_tabla_incidentes():
             ADD COLUMN hash_incidente TEXT
         """)
 
+    if "tipo" not in columnas:
+        cursor.execute("""
+            ALTER TABLE incidentes
+            ADD COLUMN tipo TEXT NOT NULL DEFAULT 'FUERZA_BRUTA'
+        """)
+
     cursor.execute("""
         CREATE UNIQUE INDEX IF NOT EXISTS
         idx_hash_incidente
@@ -107,7 +113,7 @@ def crear_tabla_incidentes():
     conexion.commit()
     conexion.close()
 
-def guardar_incidente(fecha, ip, nivel, intentos, usuarios, descripcion, hash_incidente):
+def guardar_incidente(fecha, ip, nivel, intentos, usuarios, descripcion, hash_incidente, tipo="FUERZA_BRUTA"):
 
     conexion = conectar()
     cursor = conexion.cursor()
@@ -151,8 +157,9 @@ def guardar_incidente(fecha, ip, nivel, intentos, usuarios, descripcion, hash_in
 
         cursor.execute("""
             INSERT INTO incidentes
-            (fecha, ip, nivel, intentos, usuarios, descripcion, hash_incidente)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            (fecha, ip, nivel, intentos, usuarios, descripcion,
+             hash_incidente, tipo)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             fecha,
             ip,
@@ -160,7 +167,8 @@ def guardar_incidente(fecha, ip, nivel, intentos, usuarios, descripcion, hash_in
             intentos,
             usuarios,
             descripcion,
-            hash_incidente
+            hash_incidente,
+            tipo
         ))
 
         conexion.commit()
