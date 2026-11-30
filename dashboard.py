@@ -2,43 +2,135 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from database import consultar_incidentes, consultar_eventos
+from database import consultar_eventos, consultar_incidentes_con_tipo
 
 st.set_page_config(page_title="LogSentinel", layout="wide")
 st.title("LogSentinel")
 st.caption("Panel de análisis de autenticación SSH (solo lectura)")
 
 COLUMNAS_INCIDENTES = [
-    "id", "fecha", "ip", "nivel", "intentos", "usuarios", "descripcion"
+    "id", "fecha", "ip", "nivel", "intentos", "usuarios", "descripcion", "tipo"
 ]
 COLUMNAS_EVENTOS = ["id", "fecha", "usuario", "ip", "tipo_evento"]
 
 ORDEN_NIVELES = ["BAJA", "MEDIA", "ALTA"]
 COLORES_NIVELES = ["#f2c744", "#f28c28", "#d62728"]
 
-incidentes = pd.DataFrame(consultar_incidentes(), columns=COLUMNAS_INCIDENTES)
-eventos = pd.DataFrame(consultar_eventos(), columns=COLUMNAS_EVENTOS)
+TIPO_FUERZA_BRUTA = "FUERZA_BRUTA"
+TIPO_ACCESO = "ACCESO_TRAS_FALLOS"
+ORDEN_TIPOS = [TIPO_FUERZA_BRUTA, TIPO_ACCESO]
 
-incidentes["fecha"] = pd.to_datetime(incidentes["fecha"], errors="coerce")
-eventos["fecha"] = pd.to_datetime(eventos["fecha"], errors="coerce")
+
+def cargar_datos():
+    incidentes = pd.DataFrame(
+        consultar_incidentes_con_tipo(), columns=COLUMNAS_INCIDENTES
+    )
+    eventos = pd.DataFrame(consultar_eventos(), columns=COLUMNAS_EVENTOS)
+    incidentes["fecha"] = pd.to_datetime(incidentes["fecha"], errors="coerce")
+    eventos["fecha"] = pd.to_datetime(eventos["fecha"], errors="coerce")
+    return incidentes, eventos
+
+
+def normalizar_rango(rango, f_min, f_max):
+    """date_input devuelve 1 fecha mientras el usuario elige la segunda."""
+    if isinstance(rango, (tuple, list)):
+        if len(rango) == 2:
+            return rango[0], rango[1]
+        if len(rango) == 1:
+            return rango[0], rango[0]
+        return f_min, f_max
+    return rango, rango
+
+
+def filtrar_por_fecha(df, desde, hasta):
+    inicio = pd.Timestamp(desde)
+    fin = pd.Timestamp(hasta) + pd.Timedelta(days=1)
+    return df[(df["fecha"] >= inicio) & (df["fecha"] < fin)]
+
+
+incidentes, eventos = cargar_datos()
+
+if incidentes.empty and eventos.empty:
+    st.info("Todavía no hay datos. Ejecutá el análisis de logs primero.")
+    st.stop()
 
 # Un parser que descarta datos sin avisar produce falsos negativos:
 # si hay fechas ilegibles, lo decimos.
 fechas_invalidas = int(eventos["fecha"].isna().sum())
 if fechas_invalidas:
     st.warning(
-        f"{fechas_invalidas} eventos tienen una fecha ilegible y no "
-        f"aparecen en los gráficos por tiempo."
+        f"{fechas_invalidas} eventos tienen una fecha ilegible y quedan "
+        f"fuera de los gráficos y del filtro de fechas."
     )
 
-fallos = eventos[eventos["tipo_evento"] == "FALLO"]
+# --- Filtros (barra lateral) ---
+st.sidebar.header("Filtros")
+
+tipos_disponibles = sorted(incidentes["tipo"].unique())
+tipos_sel = st.sidebar.multiselect(
+    "Tipo de incidente", tipos_disponibles, default=tipos_disponibles
+)
+niveles_sel = st.sidebar.multiselect(
+    "Nivel", ORDEN_NIVELES, default=ORDEN_NIVELES
+)
+
+ips_disponibles = sorted(set(incidentes["ip"]) | set(eventos["ip"]))
+ips_sel = st.sidebar.multiselect(
+    "IP (vacío = todas)", ips_disponibles, default=[]
+)
+
+todas_fechas = pd.concat([incidentes["fecha"], eventos["fecha"]]).dropna()
+desde = hasta = None
+if not todas_fechas.empty:
+    f_min = todas_fechas.min().date()
+    f_max = todas_fechas.max().date()
+    rango = st.sidebar.date_input(
+        "Rango de fechas",
+        value=(f_min, f_max),
+        min_value=f_min,
+        max_value=f_max,
+    )
+    desde, hasta = normalizar_rango(rango, f_min, f_max)
+
+inc = incidentes[
+    incidentes["tipo"].isin(tipos_sel) & incidentes["nivel"].isin(niveles_sel)
+]
+ev = eventos
+
+if ips_sel:
+    inc = inc[inc["ip"].isin(ips_sel)]
+    ev = ev[ev["ip"].isin(ips_sel)]
+
+if desde is not None:
+    inc = filtrar_por_fecha(inc, desde, hasta)
+    ev = filtrar_por_fecha(ev, desde, hasta)
+
+st.caption(
+    f"Mostrando {len(inc)} de {len(incidentes)} incidentes y "
+    f"{len(ev)} de {len(eventos)} eventos con los filtros actuales."
+)
+
+brutas = inc[inc["tipo"] == TIPO_FUERZA_BRUTA]
+accesos = inc[inc["tipo"] == TIPO_ACCESO]
+fallos = ev[ev["tipo_evento"] == "FALLO"]
 
 # --- Métricas ---
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Eventos", len(eventos))
-c2.metric("Incidentes", len(incidentes))
-c3.metric("IP únicas atacantes", incidentes["ip"].nunique())
-c4.metric("Incidentes ALTA", int((incidentes["nivel"] == "ALTA").sum()))
+c1.metric("Eventos", len(ev))
+c2.metric("Ráfagas de fuerza bruta", len(brutas))
+c3.metric("Accesos tras fallos", len(accesos))
+c4.metric("IP únicas en incidentes", inc["ip"].nunique())
+
+# --- Aviso de posible compromiso ---
+if not accesos.empty:
+    st.error(
+        f"{len(accesos)} posible(s) compromiso(s) de cuenta: una IP entró "
+        f"con éxito poco después de una ráfaga de fallos."
+    )
+    st.dataframe(
+        accesos[["fecha", "ip", "usuarios", "intentos", "descripcion"]],
+        hide_index=True,
+    )
 
 # --- Gráficos ---
 st.subheader("Visión general")
@@ -47,39 +139,42 @@ col_a, col_b = st.columns(2)
 
 with col_a:
     st.markdown("**Incidentes por nivel**")
-    por_nivel = (
-        incidentes["nivel"]
-        .value_counts()
-        .reindex(ORDEN_NIVELES, fill_value=0)
-        .rename_axis("nivel")
-        .reset_index(name="incidentes")
-    )
-    grafico_nivel = (
-        alt.Chart(por_nivel)
-        .mark_bar()
-        .encode(
-            x=alt.X("nivel:N", sort=ORDEN_NIVELES, title="Nivel"),
-            y=alt.Y(
-                "incidentes:Q",
-                title="Incidentes",
-                axis=alt.Axis(tickMinStep=1),
-            ),
-            color=alt.Color(
-                "nivel:N",
-                scale=alt.Scale(
-                    domain=ORDEN_NIVELES, range=COLORES_NIVELES
-                ),
-                legend=None,
-            ),
-            tooltip=["nivel", "incidentes"],
+    if inc.empty:
+        st.info("No hay incidentes con estos filtros.")
+    else:
+        por_nivel = (
+            inc["nivel"]
+            .value_counts()
+            .reindex(ORDEN_NIVELES, fill_value=0)
+            .rename_axis("nivel")
+            .reset_index(name="incidentes")
         )
-    )
-    st.altair_chart(grafico_nivel, use_container_width=True)
+        grafico_nivel = (
+            alt.Chart(por_nivel)
+            .mark_bar()
+            .encode(
+                x=alt.X("nivel:N", sort=ORDEN_NIVELES, title="Nivel"),
+                y=alt.Y(
+                    "incidentes:Q",
+                    title="Incidentes",
+                    axis=alt.Axis(tickMinStep=1),
+                ),
+                color=alt.Color(
+                    "nivel:N",
+                    scale=alt.Scale(
+                        domain=ORDEN_NIVELES, range=COLORES_NIVELES
+                    ),
+                    legend=None,
+                ),
+                tooltip=["nivel", "incidentes"],
+            )
+        )
+        st.altair_chart(grafico_nivel)
 
 with col_b:
     st.markdown("**Top IP por intentos fallidos**")
     if fallos.empty:
-        st.info("No hay intentos fallidos registrados.")
+        st.info("No hay intentos fallidos con estos filtros.")
     else:
         top_ips = (
             fallos["ip"]
@@ -101,12 +196,12 @@ with col_b:
                 tooltip=["ip", "fallos"],
             )
         )
-        st.altair_chart(grafico_ips, use_container_width=True)
+        st.altair_chart(grafico_ips)
 
 st.markdown("**Intentos fallidos por hora**")
 fallos_con_fecha = fallos.dropna(subset=["fecha"])
 if fallos_con_fecha.empty:
-    st.info("No hay fallos con fecha válida.")
+    st.info("No hay fallos con fecha válida con estos filtros.")
 else:
     por_hora = (
         fallos_con_fecha
@@ -131,20 +226,27 @@ else:
             ],
         )
     )
-    st.altair_chart(grafico_hora, use_container_width=True)
+    st.altair_chart(grafico_hora)
 
-st.markdown("**Línea de tiempo de incidentes** (tamaño = intentos)")
-incidentes_con_fecha = incidentes.dropna(subset=["fecha"])
-if incidentes_con_fecha.empty:
-    st.info("No hay incidentes para mostrar.")
+st.markdown(
+    "**Línea de tiempo de incidentes** "
+    "(tamaño = intentos, forma = tipo)"
+)
+inc_con_fecha = inc.dropna(subset=["fecha"])
+if inc_con_fecha.empty:
+    st.info("No hay incidentes para mostrar con estos filtros.")
 else:
     grafico_tiempo = (
-        alt.Chart(incidentes_con_fecha)
-        .mark_circle(opacity=0.85)
+        alt.Chart(inc_con_fecha)
+        .mark_point(filled=True, opacity=0.85)
         .encode(
-            x=alt.X("fecha:T", title="Inicio del ataque"),
+            x=alt.X("fecha:T", title="Momento del incidente"),
             y=alt.Y("ip:N", title="IP"),
-            size=alt.Size("intentos:Q", title="Intentos", scale=alt.Scale(range=[150, 900])),
+            size=alt.Size(
+                "intentos:Q",
+                title="Intentos",
+                scale=alt.Scale(range=[150, 900]),
+            ),
             color=alt.Color(
                 "nivel:N",
                 scale=alt.Scale(
@@ -152,17 +254,28 @@ else:
                 ),
                 title="Nivel",
             ),
+            shape=alt.Shape(
+                "tipo:N",
+                scale=alt.Scale(
+                    domain=ORDEN_TIPOS, range=["circle", "diamond"]
+                ),
+                title="Tipo",
+            ),
             tooltip=[
-                alt.Tooltip("fecha:T", title="Inicio"),
+                alt.Tooltip("fecha:T", title="Momento"),
                 "ip",
+                "tipo",
                 "nivel",
                 "intentos",
                 "usuarios",
             ],
         )
     )
-    st.altair_chart(grafico_tiempo, use_container_width=True)
+    st.altair_chart(grafico_tiempo)
 
 # --- Tabla de incidentes ---
 st.subheader("Incidentes")
-st.dataframe(incidentes, use_container_width=True, hide_index=True)
+st.dataframe(
+    inc.sort_values("fecha", ascending=False),
+    hide_index=True,
+)

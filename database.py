@@ -1,8 +1,9 @@
+import os
 import sqlite3
 import hashlib
 
 
-DB_PATH = "logs/logsentinel.db"
+DB_PATH = os.environ.get("LOGSENTINEL_DB", "logs/logsentinel.db")
 
 
 def conectar():
@@ -188,6 +189,25 @@ def consultar_incidentes():
 
     cursor.execute("""
         SELECT id, fecha, ip, nivel, intentos, usuarios, descripcion
+        FROM incidentes
+        ORDER BY id DESC
+    """)
+
+    resultados = cursor.fetchall()
+
+    conexion.close()
+
+    return resultados
+
+
+def consultar_incidentes_con_tipo():
+    """Como consultar_incidentes(), pero con la columna tipo al final."""
+
+    conexion = conectar()
+    cursor = conexion.cursor()
+
+    cursor.execute("""
+        SELECT id, fecha, ip, nivel, intentos, usuarios, descripcion, tipo
         FROM incidentes
         ORDER BY id DESC
     """)
