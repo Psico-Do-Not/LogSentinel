@@ -8,6 +8,16 @@ from database import (
     guardar_incidente
 )
 
+# --- Reglas de detección (ajustables) ---
+VENTANA_FUERZA_BRUTA_MIN = 2   # minutos desde el primer intento de la ráfaga
+UMBRAL_FALLOS = 3              # fallos mínimos para considerar una ráfaga
+VENTANA_ACCESO_MIN = 10        # minutos máximos entre el último fallo y el éxito
+
+TIPO_FUERZA_BRUTA = "FUERZA_BRUTA"
+TIPO_ACCESO = "ACCESO_TRAS_FALLOS"
+
+FORMATO_FECHA = "%Y-%m-%d %H:%M:%S"
+
 
 def calcular_severidad(intentos):
 
@@ -56,10 +66,120 @@ def calcular_severidad(intentos):
         return "BAJA"
 
 
+def parsear_fecha(texto):
+    """Devuelve un datetime, o None si la fecha no se puede leer."""
+    try:
+        return datetime.strptime(texto, FORMATO_FECHA)
+    except ValueError:
+        pass
+
+    try:
+        return datetime.strptime(
+            f"{datetime.now().year} {texto}",
+            "%Y %b %d %H:%M:%S"
+        )
+    except ValueError:
+        return None
+
+
+def calcular_hash(*partes):
+    """Huella SHA-256 de la IDENTIDAD de un incidente."""
+    contenido = "|".join(partes)
+    return hashlib.sha256(contenido.encode("utf-8")).hexdigest()
+
+
+def agrupar_ventanas(intentos):
+    """Agrupa fallos de una IP en ráfagas independientes.
+
+    La ventana se ancla al primer intento: un intento pertenece a la
+    ráfaga si ocurre a VENTANA_FUERZA_BRUTA_MIN minutos o menos del
+    primero. Solo se conservan las ráfagas con UMBRAL_FALLOS o más.
+    """
+    intentos = sorted(intentos, key=lambda x: x["fecha"])
+
+    ventanas = []
+    ventana_actual = []
+
+    for intento in intentos:
+
+        if not ventana_actual:
+            ventana_actual.append(intento)
+            continue
+
+        diferencia = intento["fecha"] - ventana_actual[0]["fecha"]
+
+        if diferencia <= timedelta(minutes=VENTANA_FUERZA_BRUTA_MIN):
+            ventana_actual.append(intento)
+        else:
+            if len(ventana_actual) >= UMBRAL_FALLOS:
+                ventanas.append(ventana_actual)
+            ventana_actual = [intento]
+
+    if len(ventana_actual) >= UMBRAL_FALLOS:
+        ventanas.append(ventana_actual)
+
+    return ventanas
+
+
+def buscar_acceso_posterior(ventana, exitos):
+    """Primer acceso exitoso posterior a la ráfaga y dentro del plazo.
+
+    'exitos' debe venir ordenada por fecha. Devuelve None si no hay.
+    """
+    ultimo_fallo = ventana[-1]["fecha"]
+    limite = ultimo_fallo + timedelta(minutes=VENTANA_ACCESO_MIN)
+
+    for exito in exitos:
+        if ultimo_fallo < exito["fecha"] <= limite:
+            return exito
+
+    return None
+
+
+def registrar(contadores, fecha, ip, nivel, intentos, usuarios,
+              descripcion, hash_incidente, tipo):
+    """Guarda el incidente, actualiza contadores y devuelve el resultado."""
+    contadores["detectados"] += 1
+
+    resultado = guardar_incidente(
+        fecha,
+        ip,
+        nivel,
+        intentos,
+        usuarios,
+        descripcion,
+        hash_incidente,
+        tipo=tipo
+    )
+
+    if resultado == "NUEVO":
+        contadores["nuevos"] += 1
+    elif resultado == "ACTUALIZADO":
+        contadores["actualizados"] += 1
+
+    return resultado
+
+
+def imprimir_resultado(resultado):
+
+    if resultado == "NUEVO":
+        print("Incidente nuevo registrado.")
+
+    elif resultado == "ACTUALIZADO":
+        print("Incidente existente actualizado.")
+
+    elif resultado == "SIN_CAMBIOS":
+        print("Incidente ya registrado. Sin cambios.")
+
+    else:
+        print(f"Resultado inesperado: {resultado}")
+
+
 def detectar_incidentes():
 
     eventos = consultar_eventos()
     intentos_por_ip = defaultdict(list)
+    exitos_por_ip = defaultdict(list)
 
     crear_tabla_incidentes()
 
@@ -70,65 +190,32 @@ def detectar_incidentes():
         ip = evento[3]
         tipo = evento[4]
 
-        if tipo != "FALLO":
+        momento = parsear_fecha(fecha)
+
+        if momento is None:
             continue
 
-        try:
-            momento = datetime.strptime(
-                fecha,
-                "%Y-%m-%d %H:%M:%S"
-            )
+        if tipo == "FALLO":
+            intentos_por_ip[ip].append({
+                "fecha": momento,
+                "usuario": usuario
+            })
 
-        except ValueError:
-            try:
-                momento = datetime.strptime(
-                    f"{datetime.now().year} {fecha}",
-                    "%Y %b %d %H:%M:%S"
-                )
-            except ValueError:
-                continue
-
-        intentos_por_ip[ip].append({
-            "fecha": momento,
-            "usuario": usuario
-        })
+        elif tipo == "EXITOSO":
+            exitos_por_ip[ip].append({
+                "fecha": momento,
+                "usuario": usuario
+            })
 
     print("\n========== DETECTOR DE INCIDENTES ==========")
 
-    detectados = 0
-    guardados = 0
-    actualizados = 0
+    contadores = {"detectados": 0, "nuevos": 0, "actualizados": 0}
 
     for ip, intentos in intentos_por_ip.items():
 
-        intentos.sort(key=lambda x: x["fecha"])
+        exitos = sorted(exitos_por_ip.get(ip, []), key=lambda x: x["fecha"])
 
-        ventanas = []
-        ventana_actual = []
-
-        for intento in intentos:
-
-            if not ventana_actual:
-                ventana_actual.append(intento)
-                continue
-
-            diferencia = (
-                intento["fecha"] - ventana_actual[0]["fecha"]
-            )
-
-            if diferencia <= timedelta(minutes=2):
-                ventana_actual.append(intento)
-
-            else:
-                if len(ventana_actual) >= 3:
-                    ventanas.append(ventana_actual)
-
-                ventana_actual = [intento]
-
-        if len(ventana_actual) >= 3:
-            ventanas.append(ventana_actual)
-
-        for ventana in ventanas:
+        for ventana in agrupar_ventanas(intentos):
 
             cantidad = len(ventana)
 
@@ -139,58 +226,73 @@ def detectar_incidentes():
 
             nivel = calcular_severidad(ventana)
 
-            descripcion = (
-                f"{cantidad} intentos fallidos desde {ip} "
-                f"en un intervalo de 2 minutos"
-            )
-
             # IDENTIDAD del incidente: IP + inicio de la ventana.
             # No cambia aunque lleguen más intentos a la misma ventana.
             inicio = ventana[0]["fecha"]
 
-            contenido_huella = f"{ip}|{inicio.isoformat()}"
+            descripcion = (
+                f"{cantidad} intentos fallidos desde {ip} "
+                f"en un intervalo de {VENTANA_FUERZA_BRUTA_MIN} minutos"
+            )
 
-            hash_incidente = hashlib.sha256(
-                contenido_huella.encode("utf-8")
-            ).hexdigest()
-
-            # La fecha del incidente es la del ataque, no la de ejecución.
-            fecha_incidente = inicio.strftime("%Y-%m-%d %H:%M:%S")
-
-            detectados += 1
-
-            resultado = guardar_incidente(
-                fecha_incidente,
+            resultado = registrar(
+                contadores,
+                inicio.strftime(FORMATO_FECHA),
                 ip,
                 nivel,
                 cantidad,
                 ", ".join(usuarios),
                 descripcion,
-                hash_incidente
+                calcular_hash(ip, inicio.isoformat()),
+                TIPO_FUERZA_BRUTA
             )
-
-            if resultado == "NUEVO":
-                guardados += 1
-
-            elif resultado == "ACTUALIZADO":
-                actualizados += 1
 
             print(f"\nALERTA {nivel}")
             print(f"IP sospechosa: {ip}")
             print(f"Intentos fallidos: {cantidad}")
             print(f"Cuentas afectadas: {', '.join(usuarios)}")
+            imprimir_resultado(resultado)
 
-            if resultado == "NUEVO":
-                print("Incidente nuevo registrado.")
+            # --- Regla 2: acceso exitoso tras la ráfaga ---
+            exito = buscar_acceso_posterior(ventana, exitos)
 
-            elif resultado == "ACTUALIZADO":
-                print("Incidente existente actualizado.")
+            if exito is None:
+                continue
 
-            elif resultado == "SIN_CAMBIOS":
-                print("Incidente ya registrado. Sin cambios.")
+            segundos = int(
+                (exito["fecha"] - ventana[-1]["fecha"]).total_seconds()
+            )
 
-            else:
-                print(f"Resultado inesperado: {resultado}")
+            descripcion_acceso = (
+                f"Acceso exitoso de {exito['usuario']} desde {ip}, "
+                f"{segundos} segundos después de {cantidad} "
+                f"intentos fallidos"
+            )
+
+            # Identidad distinta a la de fuerza bruta: incluye el TIPO.
+            # Sin esto, el índice único la confundiría con la ráfaga.
+            resultado = registrar(
+                contadores,
+                exito["fecha"].strftime(FORMATO_FECHA),
+                ip,
+                "ALTA",
+                cantidad,
+                exito["usuario"],
+                descripcion_acceso,
+                calcular_hash(TIPO_ACCESO, ip, inicio.isoformat()),
+                TIPO_ACCESO
+            )
+
+            print("\nALERTA ALTA - ACCESO TRAS FALLOS (posible compromiso)")
+            print(f"IP sospechosa: {ip}")
+            print(f"Fallos previos: {cantidad}")
+            print(f"Cuenta que ingresó: {exito['usuario']}")
+            print(f"Momento del acceso: {exito['fecha']}")
+            imprimir_resultado(resultado)
+
+    detectados = contadores["detectados"]
+    guardados = contadores["nuevos"]
+    actualizados = contadores["actualizados"]
 
     if detectados == 0:
         print("\nNo se detectaron incidentes.")
