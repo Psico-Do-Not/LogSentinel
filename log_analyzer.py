@@ -1,4 +1,5 @@
 
+import ipaddress
 import re
 from datetime import datetime
 from collections import Counter
@@ -28,6 +29,14 @@ def normalizar_fecha(linea):
         return None
 
 
+def normalizar_ip(texto):
+    """Devuelve la IP (v4 o v6) en forma canónica, o None si no es válida."""
+    try:
+        return str(ipaddress.ip_address(texto))
+    except ValueError:
+        return None
+
+
 def analizar_logs(ruta_archivo):
 
     intentos_fallidos = []
@@ -36,11 +45,11 @@ def analizar_logs(ruta_archivo):
     duplicados = 0
 
     patron_fallo = re.compile(
-        r"Failed password for (?:invalid user )?(\S+) from ([\d.]+)"
+        r"Failed password for (?:invalid user )?(\S+) from (\S+)"
     )
 
     patron_exito = re.compile(
-        r"Accepted password for (\S+) from ([\d.]+)"
+        r"Accepted password for (\S+) from (\S+)"
     )
 
     patron_pid = re.compile(r"sshd\[(\d+)\]")
@@ -56,27 +65,22 @@ def analizar_logs(ruta_archivo):
             exito = patron_exito.search(linea)
 
             if fallo:
-                usuario = fallo.group(1)
-                ip = fallo.group(2)
-                tipo = "FALLO"
-
-                intentos_fallidos.append({
-                    "usuario": usuario,
-                    "ip": ip
-                })
-
+                coincidencia, tipo = fallo, "FALLO"
             elif exito:
-                usuario = exito.group(1)
-                ip = exito.group(2)
-                tipo = "EXITOSO"
-
-                accesos_exitosos.append({
-                    "usuario": usuario,
-                    "ip": ip
-                })
-
+                coincidencia, tipo = exito, "EXITOSO"
             else:
                 continue
+
+            usuario = coincidencia.group(1)
+            ip = normalizar_ip(coincidencia.group(2))
+
+            if ip is None:
+                continue
+
+            if tipo == "FALLO":
+                intentos_fallidos.append({"usuario": usuario, "ip": ip})
+            else:
+                accesos_exitosos.append({"usuario": usuario, "ip": ip})
 
             fecha_normalizada = normalizar_fecha(linea)
 
