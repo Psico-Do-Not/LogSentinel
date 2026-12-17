@@ -43,6 +43,9 @@ def analizar_logs(ruta_archivo):
         r"Accepted password for (\S+) from ([\d.]+)"
     )
 
+    patron_pid = re.compile(r"sshd\[(\d+)\]")
+    patron_puerto = re.compile(r" port (\d+)")
+
     crear_tabla()
 
     with open(ruta_archivo, "r", encoding="utf-8") as archivo:
@@ -80,8 +83,13 @@ def analizar_logs(ruta_archivo):
             if fecha_normalizada is None:
                 continue
 
+            pid = patron_pid.search(linea)
+            puerto = patron_puerto.search(linea)
+
             guardado = guardar_evento(
-                fecha_normalizada, usuario, ip, tipo
+                fecha_normalizada, usuario, ip, tipo,
+                pid=pid.group(1) if pid else None,
+                puerto=puerto.group(1) if puerto else None
             )
 
             if guardado:

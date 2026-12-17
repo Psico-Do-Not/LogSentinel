@@ -30,9 +30,12 @@ def crear_tabla():
     conexion.close()
 
 
-def guardar_evento(fecha, usuario, ip, tipo_evento):
+def guardar_evento(fecha, usuario, ip, tipo_evento, pid=None, puerto=None):
 
-    contenido = f"{fecha}|{usuario}|{ip}|{tipo_evento}"
+    # El PID de sshd y el puerto de origen distinguen intentos que
+    # ocurren en el mismo segundo; sin ellos se descartarían como
+    # duplicados y una ráfaga rápida podría no detectarse.
+    contenido = f"{fecha}|{usuario}|{ip}|{tipo_evento}|{pid}|{puerto}"
 
     hash_evento = hashlib.sha256(
         contenido.encode("utf-8")
