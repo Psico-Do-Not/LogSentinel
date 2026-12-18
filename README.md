@@ -25,6 +25,19 @@ misma IP hasta 10 minutos después de una ráfaga de fuerza bruta. Siempre es
 Los umbrales y las ventanas de tiempo se ajustan al principio de
 `incident_detector.py`.
 
+### Técnicas MITRE ATT&CK
+
+| Tipo | Técnica | Táctica |
+|---|---|---|
+| `FUERZA_BRUTA` | [T1110](https://attack.mitre.org/techniques/T1110/) Brute Force | Credential Access |
+| `ACCESO_TRAS_FALLOS` | [T1078](https://attack.mitre.org/techniques/T1078/) Valid Accounts + [T1021.004](https://attack.mitre.org/techniques/T1021/004/) Remote Services: SSH | Initial Access, Lateral Movement |
+
+Las ráfagas van como T1110 **sin subtécnica**: con el log solo no se puede
+distinguir password guessing (T1110.001), password spraying (T1110.003) ni
+credential stuffing (T1110.004), porque `auth.log` no registra la contraseña
+probada. El mapeo está en `mitre.py` y se calcula a partir del tipo, sin
+guardarse en la base.
+
 ### Qué líneas reconoce
 
 - Fallos: `Failed password for [invalid user] <usuario> from <ip>`
@@ -75,8 +88,12 @@ El orden habitual es 1 y después 5.
 streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
-Se abre en <http://localhost:8501>. Tiene filtros por tipo, nivel, IP y
-fecha. El panel es de solo lectura y **no tiene contraseña**:
+Se abre en <http://localhost:8501>. Arriba muestra los números clave en
+tarjetas (incidentes ALTA, posibles compromisos, incidentes, IP atacantes e
+intentos fallidos) y una barra con la proporción por nivel. Después vienen
+los posibles compromisos como tarjetas, con la técnica MITRE enlazada, los
+gráficos y la tabla de incidentes, con el nivel coloreado y las columnas de
+técnica y táctica. Tiene filtros por tipo, nivel, IP y fecha. El panel es de solo lectura y **no tiene contraseña**:
 `--server.address 127.0.0.1` evita que quede accesible desde otras máquinas
 de la red.
 
@@ -107,6 +124,8 @@ logs de ejemplo están en `tests/fixtures/`.
 | `incident_detector.py` | Reglas de detección y severidad |
 | `reports.py` | Exportación a CSV y JSON |
 | `dashboard.py` | Panel web con Streamlit |
+| `panel_logica.py` | Conteos, colores y HTML de las tarjetas del panel (testeable) |
+| `mitre.py` | Mapeo de cada tipo de incidente a técnicas MITRE ATT&CK |
 | `tests/` | Tests y logs de ejemplo |
 
 ## Desarrollo
