@@ -1,5 +1,19 @@
+# Entorno y cachés de Python
 venv/
-backups/
-logs/*.db
 __pycache__/
 .pytest_cache/
+
+# Bases de datos (la real y cualquier copia)
+*.db
+
+# Informes generados (contienen IPs y usuarios)
+reports/
+
+# Respaldos y copias de editores
+backups/
+*.save
+*.bak
+*~
+
+# Secretos de Streamlit
+.streamlit/secrets.toml
