@@ -67,17 +67,13 @@ def calcular_severidad(intentos):
 
 
 def parsear_fecha(texto):
-    """Devuelve un datetime, o None si la fecha no se puede leer."""
+    """Devuelve un datetime, o None si la fecha no se puede leer.
+
+    Solo acepta el formato de la base (FORMATO_FECHA): log_analyzer ya
+    normaliza todas las fechas antes de guardarlas.
+    """
     try:
         return datetime.strptime(texto, FORMATO_FECHA)
-    except ValueError:
-        pass
-
-    try:
-        return datetime.strptime(
-            f"{datetime.now().year} {texto}",
-            "%Y %b %d %H:%M:%S"
-        )
     except ValueError:
         return None
 
