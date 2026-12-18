@@ -6,3 +6,7 @@ primaryColor = "#4c78a8"
 backgroundColor = "#0b1220"
 secondaryBackgroundColor = "#131c2e"
 textColor = "#e6edf3"
+
+# Barra superior mínima: sin el botón "Deploy" (el panel es local).
+[client]
+toolbarMode = "minimal"
