@@ -12,6 +12,7 @@ from panel_logica import (
     barra_niveles_html,
     calcular_kpis,
     conteo_por_nivel,
+    estilo_nivel,
     tarjetas_kpis,
 )
 
@@ -285,7 +286,24 @@ else:
 
 # --- Tabla de incidentes ---
 st.subheader("Incidentes")
+tabla = inc.sort_values("fecha", ascending=False)
 st.dataframe(
-    inc.sort_values("fecha", ascending=False),
+    tabla.style.map(estilo_nivel, subset=["nivel"]),
     hide_index=True,
+    column_order=[
+        "fecha", "nivel", "tipo", "ip", "intentos", "usuarios",
+        "descripcion", "id",
+    ],
+    column_config={
+        "fecha": st.column_config.DatetimeColumn(
+            "Fecha", format="YYYY-MM-DD HH:mm:ss"
+        ),
+        "nivel": st.column_config.TextColumn("Nivel"),
+        "tipo": st.column_config.TextColumn("Tipo"),
+        "ip": st.column_config.TextColumn("IP"),
+        "intentos": st.column_config.NumberColumn("Intentos"),
+        "usuarios": st.column_config.TextColumn("Usuarios"),
+        "descripcion": st.column_config.TextColumn("Descripción"),
+        "id": st.column_config.NumberColumn("ID"),
+    },
 )

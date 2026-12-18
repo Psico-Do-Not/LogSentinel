@@ -20,6 +20,8 @@ COLORES_NIVEL = {
     "MEDIA": "#f28c28",
     "ALTA": "#d62728",
 }
+# Texto sobre cada color de nivel (blanco sobre rojo para más contraste)
+TEXTO_NIVEL = {"BAJA": "#111", "MEDIA": "#111", "ALTA": "#fff"}
 COLOR_NEUTRO = "#6c757d"
 
 TIPO_FUERZA_BRUTA = "FUERZA_BRUTA"
@@ -30,6 +32,16 @@ ORDEN_TIPOS = [TIPO_FUERZA_BRUTA, TIPO_ACCESO]
 def color_nivel(nivel):
     """Color del nivel; gris si el nivel no es uno de los conocidos."""
     return COLORES_NIVEL.get(nivel, COLOR_NEUTRO)
+
+
+def estilo_nivel(nivel):
+    """CSS de la celda de nivel en las tablas (para Styler.map)."""
+    if nivel not in COLORES_NIVEL:
+        return ""
+    return (
+        f"background-color: {COLORES_NIVEL[nivel]}; "
+        f"color: {TEXTO_NIVEL[nivel]}; font-weight: 700"
+    )
 
 
 def escapar(valor):
@@ -138,7 +150,8 @@ def barra_niveles_html(conteo):
         ancho = round(100 * cantidad / total, 2)
         segmentos.append(
             f'<div class="ls-barra-seg" title="{nivel}: {cantidad}" '
-            f'style="width:{ancho}%;background:{color_nivel(nivel)}">'
+            f'style="width:{ancho}%;background:{color_nivel(nivel)};'
+            f'color:{TEXTO_NIVEL[nivel]}">'
             f"{nivel} {cantidad}</div>"
         )
     return f'<div class="ls-barra">{"".join(segmentos)}</div>'
@@ -159,7 +172,7 @@ ESTILOS_PANEL = """
 .ls-barra { display: flex; height: 1.6rem; border-radius: 0.4rem;
   overflow: hidden; margin-bottom: 1rem; }
 .ls-barra-seg { display: flex; align-items: center; justify-content: center;
-  color: #111; font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+  font-size: 0.75rem; font-weight: 700; white-space: nowrap;
   overflow: hidden; }
 .ls-barra-vacia { opacity: 0.6; font-size: 0.85rem; margin-bottom: 1rem; }
 </style>

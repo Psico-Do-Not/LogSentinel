@@ -11,6 +11,7 @@ from panel_logica import (
     color_nivel,
     conteo_por_nivel,
     escapar,
+    estilo_nivel,
     formatear_numero,
     tarjeta_kpi_html,
     tarjetas_kpis,
@@ -77,6 +78,12 @@ def test_color_nivel():
     # Un nivel desconocido no rompe el panel ni se usa como color
     assert color_nivel("CRITICA") == COLOR_NEUTRO
     assert color_nivel('red;"><script>') == COLOR_NEUTRO
+
+
+def test_estilo_nivel():
+    assert COLORES_NIVEL["MEDIA"] in estilo_nivel("MEDIA")
+    assert estilo_nivel("CRITICA") == ""
+    assert estilo_nivel(None) == ""
 
 
 def test_escapar_neutraliza_html():
