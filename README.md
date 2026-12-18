@@ -108,3 +108,9 @@ logs de ejemplo están en `tests/fixtures/`.
 | `reports.py` | Exportación a CSV y JSON |
 | `dashboard.py` | Panel web con Streamlit |
 | `tests/` | Tests y logs de ejemplo |
+
+## Desarrollo
+
+Este proyecto se desarrolló con ayuda de
+[Claude Code](https://claude.com/claude-code), el asistente de programación de
+Anthropic: revisión del código, corrección de errores, tests y documentación.
