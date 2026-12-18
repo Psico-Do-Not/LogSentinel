@@ -180,6 +180,7 @@ def detectar_incidentes():
     eventos = consultar_eventos()
     intentos_por_ip = defaultdict(list)
     exitos_por_ip = defaultdict(list)
+    sin_fecha = 0
 
     crear_tabla_incidentes()
 
@@ -193,6 +194,7 @@ def detectar_incidentes():
         momento = parsear_fecha(fecha)
 
         if momento is None:
+            sin_fecha += 1
             continue
 
         if tipo == "FALLO":
@@ -208,6 +210,12 @@ def detectar_incidentes():
             })
 
     print("\n========== DETECTOR DE INCIDENTES ==========")
+
+    if sin_fecha:
+        print(
+            f"\nAVISO: {sin_fecha} evento(s) guardados tienen una fecha "
+            f"ilegible y no se analizaron."
+        )
 
     contadores = {"detectados": 0, "nuevos": 0, "actualizados": 0}
 
