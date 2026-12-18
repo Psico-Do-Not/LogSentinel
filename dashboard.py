@@ -91,7 +91,10 @@ niveles_sel = st.sidebar.multiselect(
 
 ips_disponibles = sorted(set(incidentes["ip"]) | set(eventos["ip"]))
 ips_sel = st.sidebar.multiselect(
-    "IP (vacío = todas)", ips_disponibles, default=[]
+    "IP",
+    ips_disponibles,
+    default=[],
+    placeholder="Elegí IPs (vacío = todas)",
 )
 
 todas_fechas = pd.concat([incidentes["fecha"], eventos["fecha"]]).dropna()
