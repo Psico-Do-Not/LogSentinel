@@ -3,6 +3,13 @@ import pandas as pd
 import streamlit as st
 
 from database import consultar_eventos, consultar_incidentes_con_tipo
+from panel_logica import (
+    COLORES_NIVEL,
+    ORDEN_NIVELES,
+    ORDEN_TIPOS,
+    TIPO_ACCESO,
+    calcular_kpis,
+)
 
 st.set_page_config(page_title="LogSentinel", layout="wide")
 st.title("LogSentinel")
@@ -13,12 +20,7 @@ COLUMNAS_INCIDENTES = [
 ]
 COLUMNAS_EVENTOS = ["id", "fecha", "usuario", "ip", "tipo_evento"]
 
-ORDEN_NIVELES = ["BAJA", "MEDIA", "ALTA"]
-COLORES_NIVELES = ["#f2c744", "#f28c28", "#d62728"]
-
-TIPO_FUERZA_BRUTA = "FUERZA_BRUTA"
-TIPO_ACCESO = "ACCESO_TRAS_FALLOS"
-ORDEN_TIPOS = [TIPO_FUERZA_BRUTA, TIPO_ACCESO]
+COLORES_NIVELES = [COLORES_NIVEL[nivel] for nivel in ORDEN_NIVELES]
 
 
 def cargar_datos():
@@ -110,16 +112,16 @@ st.caption(
     f"{len(ev)} de {len(eventos)} eventos con los filtros actuales."
 )
 
-brutas = inc[inc["tipo"] == TIPO_FUERZA_BRUTA]
+kpis = calcular_kpis(inc, ev)
 accesos = inc[inc["tipo"] == TIPO_ACCESO]
 fallos = ev[ev["tipo_evento"] == "FALLO"]
 
 # --- Métricas ---
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Eventos", len(ev))
-c2.metric("Ráfagas de fuerza bruta", len(brutas))
-c3.metric("Accesos tras fallos", len(accesos))
-c4.metric("IP únicas en incidentes", inc["ip"].nunique())
+c1.metric("Eventos", kpis["eventos"])
+c2.metric("Ráfagas de fuerza bruta", kpis["fuerza_bruta"])
+c3.metric("Accesos tras fallos", kpis["compromisos"])
+c4.metric("IP únicas en incidentes", kpis["ips_unicas"])
 
 # --- Aviso de posible compromiso ---
 if not accesos.empty:
