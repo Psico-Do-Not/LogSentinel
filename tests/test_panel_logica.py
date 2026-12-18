@@ -21,6 +21,7 @@ from panel_logica import (
     tarjeta_incidente_html,
     tarjeta_kpi_html,
     tarjetas_kpis,
+    texto_compromisos,
 )
 
 COLUMNAS_INCIDENTES = [
@@ -215,3 +216,9 @@ def test_nombre_tipo():
     assert nombre_tipo("FUERZA_BRUTA") == "Fuerza bruta"
     assert nombre_tipo("ACCESO_TRAS_FALLOS") == "Acceso tras fallos"
     assert nombre_tipo("OTRO") == "OTRO"
+
+
+def test_texto_compromisos_singular_y_plural():
+    assert texto_compromisos(1).startswith("1 posible compromiso de cuenta")
+    assert texto_compromisos(3).startswith("3 posibles compromisos de cuenta")
+    assert "(s)" not in texto_compromisos(1) + texto_compromisos(2)

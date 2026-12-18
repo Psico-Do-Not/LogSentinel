@@ -16,6 +16,7 @@ from panel_logica import (
     conteo_por_tecnica,
     estilo_nivel,
     nombre_tipo,
+    texto_compromisos,
     tarjeta_incidente_html,
     tarjetas_kpis,
 )
@@ -40,6 +41,8 @@ def cargar_datos():
     eventos = pd.DataFrame(consultar_eventos(), columns=COLUMNAS_EVENTOS)
     incidentes["fecha"] = pd.to_datetime(incidentes["fecha"], errors="coerce")
     eventos["fecha"] = pd.to_datetime(eventos["fecha"], errors="coerce")
+    # tipo_nombre es solo para mostrar; los filtros usan tipo.
+    incidentes["tipo_nombre"] = incidentes["tipo"].map(nombre_tipo)
     return agregar_columnas_mitre(incidentes), eventos
 
 
@@ -145,10 +148,7 @@ st.markdown(
 # --- Alertas críticas: posibles compromisos ---
 if not accesos.empty:
     st.subheader("Alertas críticas")
-    st.error(
-        f"{len(accesos)} posible(s) compromiso(s) de cuenta: una IP entró "
-        f"con éxito poco después de una ráfaga de fallos."
-    )
+    st.error(texto_compromisos(len(accesos)))
     # tarjeta_incidente_html() escapa todo lo que viene de la base.
     tarjetas = [
         tarjeta_incidente_html(fila)
@@ -312,16 +312,17 @@ else:
                 title="Nivel",
             ),
             shape=alt.Shape(
-                "tipo:N",
+                "tipo_nombre:N",
                 scale=alt.Scale(
-                    domain=ORDEN_TIPOS, range=["circle", "diamond"]
+                    domain=[nombre_tipo(t) for t in ORDEN_TIPOS],
+                    range=["circle", "diamond"],
                 ),
                 title="Tipo",
             ),
             tooltip=[
                 alt.Tooltip("fecha:T", title="Momento"),
                 "ip",
-                "tipo",
+                alt.Tooltip("tipo_nombre:N", title="Tipo"),
                 "nivel",
                 "intentos",
                 "usuarios",
@@ -340,7 +341,7 @@ st.dataframe(
     tabla.style.map(estilo_nivel, subset=["nivel"]),
     hide_index=True,
     column_order=[
-        "fecha", "nivel", "tipo", "tecnica", "tactica", "mitre_url", "ip",
+        "fecha", "nivel", "tipo_nombre", "tecnica", "tactica", "mitre_url", "ip",
         "intentos", "usuarios", "descripcion", "id",
     ],
     column_config={
@@ -348,7 +349,7 @@ st.dataframe(
             "Fecha", format="YYYY-MM-DD HH:mm:ss"
         ),
         "nivel": st.column_config.TextColumn("Nivel"),
-        "tipo": st.column_config.TextColumn("Tipo"),
+        "tipo_nombre": st.column_config.TextColumn("Tipo"),
         "tecnica": st.column_config.TextColumn(
             "Técnica MITRE",
             help=" ".join(m["nota"] for m in MAPEO_TIPOS.values()),

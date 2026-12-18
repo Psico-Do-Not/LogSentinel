@@ -40,6 +40,17 @@ def nombre_tipo(tipo):
     return NOMBRES_TIPO.get(tipo, tipo)
 
 
+def texto_compromisos(cantidad):
+    """'1 posible compromiso' / '2 posibles compromisos' de cuenta."""
+    sustantivo = (
+        "posible compromiso" if cantidad == 1 else "posibles compromisos"
+    )
+    return (
+        f"{cantidad} {sustantivo} de cuenta: una IP entró con éxito "
+        f"poco después de una ráfaga de fallos."
+    )
+
+
 def color_nivel(nivel):
     """Color del nivel; gris si el nivel no es uno de los conocidos."""
     return COLORES_NIVEL.get(nivel, COLOR_NEUTRO)
