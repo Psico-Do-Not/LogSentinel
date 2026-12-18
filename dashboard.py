@@ -7,13 +7,18 @@ from panel_logica import (
     COLORES_NIVEL,
     ORDEN_NIVELES,
     ORDEN_TIPOS,
+    ESTILOS_PANEL,
     TIPO_ACCESO,
+    barra_niveles_html,
     calcular_kpis,
+    conteo_por_nivel,
+    tarjetas_kpis,
 )
 
 st.set_page_config(page_title="LogSentinel", layout="wide")
 st.title("LogSentinel")
 st.caption("Panel de análisis de autenticación SSH (solo lectura)")
+st.markdown(ESTILOS_PANEL, unsafe_allow_html=True)
 
 COLUMNAS_INCIDENTES = [
     "id", "fecha", "ip", "nivel", "intentos", "usuarios", "descripcion", "tipo"
@@ -116,12 +121,15 @@ kpis = calcular_kpis(inc, ev)
 accesos = inc[inc["tipo"] == TIPO_ACCESO]
 fallos = ev[ev["tipo_evento"] == "FALLO"]
 
-# --- Métricas ---
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Eventos", kpis["eventos"])
-c2.metric("Ráfagas de fuerza bruta", kpis["fuerza_bruta"])
-c3.metric("Accesos tras fallos", kpis["compromisos"])
-c4.metric("IP únicas en incidentes", kpis["ips_unicas"])
+# --- Números clave ---
+# Todo el texto de estas tarjetas pasa por escapar() en panel_logica.
+st.markdown(
+    f'<div class="ls-kpis">{"".join(tarjetas_kpis(kpis))}</div>',
+    unsafe_allow_html=True,
+)
+st.markdown(
+    barra_niveles_html(conteo_por_nivel(inc)), unsafe_allow_html=True
+)
 
 # --- Aviso de posible compromiso ---
 if not accesos.empty:

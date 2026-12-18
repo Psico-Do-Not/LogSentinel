@@ -1,12 +1,19 @@
+import re
+
 import pandas as pd
 
 from panel_logica import (
+    COLOR_INFO,
     COLOR_NEUTRO,
     COLORES_NIVEL,
+    barra_niveles_html,
     calcular_kpis,
     color_nivel,
     conteo_por_nivel,
     escapar,
+    formatear_numero,
+    tarjeta_kpi_html,
+    tarjetas_kpis,
 )
 
 COLUMNAS_INCIDENTES = [
@@ -86,3 +93,47 @@ def test_escapar_valores_vacios_y_no_texto():
     assert escapar(float("nan")) == ""
     assert escapar(pd.NaT) == ""
     assert escapar(12) == "12"
+
+
+def test_formatear_numero():
+    assert formatear_numero(7) == "7"
+    assert formatear_numero(12345) == "12.345"
+
+
+def test_tarjeta_kpi_escapa_texto():
+    html = tarjeta_kpi_html(
+        "<b>t</b>", 3, COLOR_INFO, detalle='usuario <script>x</script>'
+    )
+    assert "<script>" not in html and "<b>" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_tarjeta_kpi_destacada_pinta_el_numero():
+    rojo = COLORES_NIVEL["ALTA"]
+    normal = tarjeta_kpi_html("Incidentes ALTA", 0, rojo)
+    destacada = tarjeta_kpi_html("Incidentes ALTA", 2, rojo, destacada=True)
+    assert "color:inherit" in normal and "ls-kpi-destacada" not in normal
+    assert f"color:{rojo}" in destacada and "ls-kpi-destacada" in destacada
+
+
+def test_tarjetas_kpis_destacan_solo_alertas_mayores_a_cero():
+    kpis = calcular_kpis(incidentes_de_prueba(), eventos_de_prueba())
+    tarjetas = tarjetas_kpis(kpis)
+    assert len(tarjetas) == 5
+    assert "ls-kpi-destacada" in tarjetas[0]   # 2 ALTA
+    assert "ls-kpi-destacada" in tarjetas[1]   # 1 compromiso
+
+    sin_alertas = dict(kpis, alta=0, compromisos=0)
+    assert not any("ls-kpi-destacada" in t for t in tarjetas_kpis(sin_alertas))
+
+
+def test_barra_niveles_proporciones():
+    html = barra_niveles_html({"BAJA": 1, "MEDIA": 0, "ALTA": 3})
+    anchos = [float(a) for a in re.findall(r"width:([\d.]+)%", html)]
+    assert anchos == [25.0, 75.0]          # MEDIA (0) no aparece
+    assert COLORES_NIVEL["ALTA"] in html and "MEDIA" not in html
+
+
+def test_barra_niveles_vacia():
+    html = barra_niveles_html({"BAJA": 0, "MEDIA": 0, "ALTA": 0})
+    assert "Sin incidentes" in html and "width" not in html
