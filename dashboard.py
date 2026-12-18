@@ -15,6 +15,7 @@ from panel_logica import (
     conteo_por_nivel,
     conteo_por_tecnica,
     estilo_nivel,
+    nombre_tipo,
     tarjeta_incidente_html,
     tarjetas_kpis,
 )
@@ -79,7 +80,10 @@ st.sidebar.header("Filtros")
 
 tipos_disponibles = sorted(incidentes["tipo"].unique())
 tipos_sel = st.sidebar.multiselect(
-    "Tipo de incidente", tipos_disponibles, default=tipos_disponibles
+    "Tipo de incidente",
+    tipos_disponibles,
+    default=tipos_disponibles,
+    format_func=nombre_tipo,
 )
 niveles_sel = st.sidebar.multiselect(
     "Nivel", ORDEN_NIVELES, default=ORDEN_NIVELES

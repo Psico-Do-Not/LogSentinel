@@ -29,6 +29,15 @@ COLOR_NEUTRO = "#6c757d"
 TIPO_FUERZA_BRUTA = "FUERZA_BRUTA"
 TIPO_ACCESO = "ACCESO_TRAS_FALLOS"
 ORDEN_TIPOS = [TIPO_FUERZA_BRUTA, TIPO_ACCESO]
+NOMBRES_TIPO = {
+    TIPO_FUERZA_BRUTA: "Fuerza bruta",
+    TIPO_ACCESO: "Acceso tras fallos",
+}
+
+
+def nombre_tipo(tipo):
+    """Nombre legible del tipo; el nombre interno si no se conoce."""
+    return NOMBRES_TIPO.get(tipo, tipo)
 
 
 def color_nivel(nivel):
@@ -215,7 +224,7 @@ def tarjeta_incidente_html(incidente):
         f'<div class="ls-inc-cabecera">'
         f'<span class="ls-badge" style="background:{color};color:{texto}">'
         f"{escapar(nivel)}</span>"
-        f'<span class="ls-inc-tipo">{escapar(incidente.get("tipo"))}</span>'
+        f'<span class="ls-inc-tipo">{escapar(nombre_tipo(incidente.get("tipo")))}</span>'
         f'<span class="ls-inc-fecha">'
         f"{escapar(formatear_fecha(incidente.get('fecha')))}</span>"
         f"</div>"

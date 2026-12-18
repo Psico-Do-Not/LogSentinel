@@ -17,6 +17,7 @@ from panel_logica import (
     estilo_nivel,
     formatear_fecha,
     formatear_numero,
+    nombre_tipo,
     tarjeta_incidente_html,
     tarjeta_kpi_html,
     tarjetas_kpis,
@@ -198,6 +199,7 @@ def test_tarjeta_incidente_escapa_datos_del_log():
     assert "<img" not in html and "onerror=\"" not in html
     assert "&lt;img" in html
     assert "T1078 Valid Accounts" in html and "T1021.004" in html
+    assert "Acceso tras fallos" in html and "ACCESO_TRAS_FALLOS" not in html
     assert COLORES_NIVEL["ALTA"] in html
 
 
@@ -207,3 +209,9 @@ def test_tarjeta_incidente_nivel_desconocido_usa_gris():
     })
     assert COLOR_NEUTRO in html and "<script>" not in html
     assert "fecha ilegible" in html
+
+
+def test_nombre_tipo():
+    assert nombre_tipo("FUERZA_BRUTA") == "Fuerza bruta"
+    assert nombre_tipo("ACCESO_TRAS_FALLOS") == "Acceso tras fallos"
+    assert nombre_tipo("OTRO") == "OTRO"
