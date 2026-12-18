@@ -93,16 +93,18 @@ def analizar_logs(ruta_archivo):
             if ip is None:
                 continue
 
-            if tipo == "FALLO":
-                intentos_fallidos.append({"usuario": usuario, "ip": ip})
-            else:
-                accesos_exitosos.append({"usuario": usuario, "ip": ip})
-
             fecha_normalizada = normalizar_fecha(linea)
 
             if fecha_normalizada is None:
                 lineas_sin_fecha.append(numero)
                 continue
+
+            # Se cuenta después de validar la fecha: los totales solo
+            # incluyen eventos que quedan en la base (nuevos o ya guardados).
+            if tipo == "FALLO":
+                intentos_fallidos.append({"usuario": usuario, "ip": ip})
+            else:
+                accesos_exitosos.append({"usuario": usuario, "ip": ip})
 
             pid = patron_pid.search(linea)
             puerto = patron_puerto.search(linea)

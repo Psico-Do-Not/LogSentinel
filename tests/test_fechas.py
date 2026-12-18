@@ -108,3 +108,31 @@ def test_fecha_ilegible_avisa_en_el_detector(db_temporal, capsys):
     salida = capsys.readouterr().out
     assert "AVISO" in salida
     assert "1 evento" in salida
+
+
+def test_totales_cuentan_solo_eventos_guardados(db_temporal, tmp_path):
+    ruta = tmp_path / "auth.log"
+    ruta.write_text(
+        syslog("Nov 19 04:10:12")
+        + syslog("Xyz 99 99:99:99")
+        + "Xyz 99 99:99:99 servidor-ejemplo sshd[1002]: Accepted password "
+          "for root from 198.51.100.1 port 50002 ssh2\n",
+        encoding="utf-8",
+    )
+
+    fallidos, exitosos, nuevos, _ = analizar_logs(str(ruta))
+
+    assert len(fallidos) == 1
+    assert len(exitosos) == 0
+    assert len(fallidos) + len(exitosos) == nuevos
+
+
+def test_totales_incluyen_eventos_ya_guardados(db_temporal, tmp_path):
+    # Al releer el log, los eventos ya están en la base: siguen contando
+    ruta = tmp_path / "auth.log"
+    ruta.write_text(syslog("Nov 19 04:10:12"), encoding="utf-8")
+
+    analizar_logs(str(ruta))
+    fallidos, _, nuevos, duplicados = analizar_logs(str(ruta))
+
+    assert (len(fallidos), nuevos, duplicados) == (1, 0, 1)
