@@ -49,7 +49,8 @@ def analizar_logs(ruta_archivo):
     )
 
     patron_exito = re.compile(
-        r"Accepted password for (\S+) from (\S+)"
+        r"Accepted (?:password|publickey|keyboard-interactive(?:/\S+)?) "
+        r"for (\S+) from (\S+)"
     )
 
     patron_pid = re.compile(r"sshd\[(\d+)\]")
