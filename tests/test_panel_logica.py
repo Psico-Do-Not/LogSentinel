@@ -2,17 +2,22 @@ import re
 
 import pandas as pd
 
+from mitre import agregar_columnas_mitre
 from panel_logica import (
     COLOR_INFO,
     COLOR_NEUTRO,
     COLORES_NIVEL,
     barra_niveles_html,
     calcular_kpis,
+    chips_mitre_html,
     color_nivel,
     conteo_por_nivel,
+    conteo_por_tecnica,
     escapar,
     estilo_nivel,
+    formatear_fecha,
     formatear_numero,
+    tarjeta_incidente_html,
     tarjeta_kpi_html,
     tarjetas_kpis,
 )
@@ -144,3 +149,61 @@ def test_barra_niveles_proporciones():
 def test_barra_niveles_vacia():
     html = barra_niveles_html({"BAJA": 0, "MEDIA": 0, "ALTA": 0})
     assert "Sin incidentes" in html and "width" not in html
+
+
+# --- Incidentes y MITRE ---
+
+def test_conteo_por_tecnica():
+    inc = agregar_columnas_mitre(incidentes_de_prueba())
+    conteo = conteo_por_tecnica(inc)
+    assert list(zip(conteo["tecnica"], conteo["incidentes"])) == [
+        ("T1110 Brute Force", 3),
+        ("T1078 Valid Accounts + T1021.004 Remote Services: SSH", 1),
+    ]
+    assert "T1110.003" in conteo.loc[0, "mitre_nota"]
+
+
+def test_conteo_por_tecnica_vacio():
+    vacio = agregar_columnas_mitre(pd.DataFrame(columns=COLUMNAS_INCIDENTES))
+    assert conteo_por_tecnica(vacio).empty
+
+
+def test_formatear_fecha():
+    assert formatear_fecha(pd.Timestamp("2026-11-19 04:10:12")) == (
+        "2026-11-19 04:10:12"
+    )
+    assert formatear_fecha(pd.NaT) == "fecha ilegible"
+
+
+def test_chips_mitre_enlazan_a_attack_con_nota_en_tooltip():
+    html = chips_mitre_html("FUERZA_BRUTA")
+    assert 'href="https://attack.mitre.org/techniques/T1110/"' in html
+    assert 'rel="noopener noreferrer"' in html
+    assert "T1110.001" in html and "Credential Access" in html
+    assert "Sin técnica" in chips_mitre_html("OTRO")
+
+
+def test_tarjeta_incidente_escapa_datos_del_log():
+    malicioso = '<img src=x onerror="alert(1)">'
+    incidente = {
+        "fecha": pd.Timestamp("2026-11-19 04:12:00"),
+        "ip": "192.0.2.1",
+        "nivel": "ALTA",
+        "intentos": 5,
+        "usuarios": malicioso,
+        "descripcion": f"Acceso exitoso de {malicioso}",
+        "tipo": "ACCESO_TRAS_FALLOS",
+    }
+    html = tarjeta_incidente_html(incidente)
+    assert "<img" not in html and "onerror=\"" not in html
+    assert "&lt;img" in html
+    assert "T1078 Valid Accounts" in html and "T1021.004" in html
+    assert COLORES_NIVEL["ALTA"] in html
+
+
+def test_tarjeta_incidente_nivel_desconocido_usa_gris():
+    html = tarjeta_incidente_html({
+        "nivel": '"><script>x</script>', "tipo": "OTRO", "fecha": pd.NaT,
+    })
+    assert COLOR_NEUTRO in html and "<script>" not in html
+    assert "fecha ilegible" in html

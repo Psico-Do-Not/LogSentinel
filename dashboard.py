@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from database import consultar_eventos, consultar_incidentes_con_tipo
+from mitre import MAPEO_TIPOS, agregar_columnas_mitre
 from panel_logica import (
     COLORES_NIVEL,
     ORDEN_NIVELES,
@@ -12,7 +13,9 @@ from panel_logica import (
     barra_niveles_html,
     calcular_kpis,
     conteo_por_nivel,
+    conteo_por_tecnica,
     estilo_nivel,
+    tarjeta_incidente_html,
     tarjetas_kpis,
 )
 
@@ -36,7 +39,7 @@ def cargar_datos():
     eventos = pd.DataFrame(consultar_eventos(), columns=COLUMNAS_EVENTOS)
     incidentes["fecha"] = pd.to_datetime(incidentes["fecha"], errors="coerce")
     eventos["fecha"] = pd.to_datetime(eventos["fecha"], errors="coerce")
-    return incidentes, eventos
+    return agregar_columnas_mitre(incidentes), eventos
 
 
 def normalizar_rango(rango, f_min, f_max):
@@ -132,15 +135,21 @@ st.markdown(
     barra_niveles_html(conteo_por_nivel(inc)), unsafe_allow_html=True
 )
 
-# --- Aviso de posible compromiso ---
+# --- Alertas críticas: posibles compromisos ---
 if not accesos.empty:
+    st.subheader("Alertas críticas")
     st.error(
         f"{len(accesos)} posible(s) compromiso(s) de cuenta: una IP entró "
         f"con éxito poco después de una ráfaga de fallos."
     )
-    st.dataframe(
-        accesos[["fecha", "ip", "usuarios", "intentos", "descripcion"]],
-        hide_index=True,
+    # tarjeta_incidente_html() escapa todo lo que viene de la base.
+    tarjetas = [
+        tarjeta_incidente_html(fila)
+        for _, fila in accesos.sort_values("fecha", ascending=False).iterrows()
+    ]
+    st.markdown(
+        f'<div class="ls-incidentes">{"".join(tarjetas)}</div>',
+        unsafe_allow_html=True,
     )
 
 # --- Gráficos ---
@@ -208,6 +217,36 @@ with col_b:
             )
         )
         st.altair_chart(grafico_ips)
+
+st.markdown("**Incidentes por técnica MITRE ATT&CK**")
+por_tecnica = conteo_por_tecnica(inc)
+if por_tecnica.empty:
+    st.info("No hay incidentes con estos filtros.")
+else:
+    grafico_tecnica = (
+        alt.Chart(por_tecnica)
+        .mark_bar()
+        .encode(
+            x=alt.X(
+                "incidentes:Q",
+                title="Incidentes",
+                axis=alt.Axis(tickMinStep=1),
+            ),
+            y=alt.Y(
+                "tecnica:N",
+                sort="-x",
+                title=None,
+                axis=alt.Axis(labelLimit=400),
+            ),
+            tooltip=[
+                alt.Tooltip("tecnica:N", title="Técnica"),
+                alt.Tooltip("tactica:N", title="Táctica"),
+                alt.Tooltip("incidentes:Q", title="Incidentes"),
+                alt.Tooltip("mitre_nota:N", title="Nota"),
+            ],
+        )
+    )
+    st.altair_chart(grafico_tecnica)
 
 st.markdown("**Intentos fallidos por hora**")
 fallos_con_fecha = fallos.dropna(subset=["fecha"])
@@ -279,6 +318,9 @@ else:
                 "nivel",
                 "intentos",
                 "usuarios",
+                alt.Tooltip("tecnica:N", title="Técnica MITRE"),
+                alt.Tooltip("tactica:N", title="Táctica"),
+                alt.Tooltip("mitre_nota:N", title="Nota"),
             ],
         )
     )
@@ -291,8 +333,8 @@ st.dataframe(
     tabla.style.map(estilo_nivel, subset=["nivel"]),
     hide_index=True,
     column_order=[
-        "fecha", "nivel", "tipo", "ip", "intentos", "usuarios",
-        "descripcion", "id",
+        "fecha", "nivel", "tipo", "tecnica", "tactica", "mitre_url", "ip",
+        "intentos", "usuarios", "descripcion", "id",
     ],
     column_config={
         "fecha": st.column_config.DatetimeColumn(
@@ -300,6 +342,16 @@ st.dataframe(
         ),
         "nivel": st.column_config.TextColumn("Nivel"),
         "tipo": st.column_config.TextColumn("Tipo"),
+        "tecnica": st.column_config.TextColumn(
+            "Técnica MITRE",
+            help=" ".join(m["nota"] for m in MAPEO_TIPOS.values()),
+        ),
+        "tactica": st.column_config.TextColumn("Táctica"),
+        "mitre_url": st.column_config.LinkColumn(
+            "Ref. ATT&CK",
+            display_text=r"https://attack\.mitre\.org/techniques/(.+)/$",
+            help="Ficha de la técnica principal en attack.mitre.org",
+        ),
         "ip": st.column_config.TextColumn("IP"),
         "intentos": st.column_config.NumberColumn("Intentos"),
         "usuarios": st.column_config.TextColumn("Usuarios"),
