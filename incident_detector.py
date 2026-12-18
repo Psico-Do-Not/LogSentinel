@@ -67,17 +67,13 @@ def calcular_severidad(intentos):
 
 
 def parsear_fecha(texto):
-    """Devuelve un datetime, o None si la fecha no se puede leer."""
+    """Devuelve un datetime, o None si la fecha no se puede leer.
+
+    Solo acepta el formato de la base (FORMATO_FECHA): log_analyzer ya
+    normaliza todas las fechas antes de guardarlas.
+    """
     try:
         return datetime.strptime(texto, FORMATO_FECHA)
-    except ValueError:
-        pass
-
-    try:
-        return datetime.strptime(
-            f"{datetime.now().year} {texto}",
-            "%Y %b %d %H:%M:%S"
-        )
     except ValueError:
         return None
 
@@ -180,6 +176,7 @@ def detectar_incidentes():
     eventos = consultar_eventos()
     intentos_por_ip = defaultdict(list)
     exitos_por_ip = defaultdict(list)
+    sin_fecha = 0
 
     crear_tabla_incidentes()
 
@@ -193,6 +190,7 @@ def detectar_incidentes():
         momento = parsear_fecha(fecha)
 
         if momento is None:
+            sin_fecha += 1
             continue
 
         if tipo == "FALLO":
@@ -208,6 +206,12 @@ def detectar_incidentes():
             })
 
     print("\n========== DETECTOR DE INCIDENTES ==========")
+
+    if sin_fecha:
+        print(
+            f"\nAVISO: {sin_fecha} evento(s) guardados tienen una fecha "
+            f"ilegible y no se analizaron."
+        )
 
     contadores = {"detectados": 0, "nuevos": 0, "actualizados": 0}
 
